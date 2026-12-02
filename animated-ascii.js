@@ -27,7 +27,7 @@
   const ctx = canvas.getContext("2d");
 
   let settings = window.PORTRAIT_SETTINGS || {};
-  let theme = localStorage.getItem("ascii-theme") || (isMobile ? "paper" : "dark");
+  let theme = localStorage.getItem("ascii-theme") || "dark";
   let image = null;
   let cells = [];        // every visible character of the portrait
   let grid = [];         // grid[row][col] -> cell or null
@@ -35,9 +35,10 @@
   let cols = 0, rows = 0, cellW = 0, cellH = 0, offsetX = 0, offsetY = 0;
   let stage = { x: 0, y: 0, w: 0, h: 0 };   // the scene area (the whole window)
   let bg = { cols: 0, rows: 0, w: 0, h: 0, skip: null };
-  let userZoom = 2.5;
+  let userZoom = isMobile ? 1.15 : 2.5;
   let fitZoom = 1;
   let fitMode = false;
+  let mobileView = isMobile;
   let mouseRadius = 180;
   let grain = null;
   let startTime = performance.now();
@@ -74,6 +75,7 @@
   // ---------- Layout: the portrait framed inside the window ----------
   function build() {
     const mobile = window.matchMedia("(max-width: 700px), (pointer: coarse) and (max-width: 900px)").matches;
+    mobileView = mobile;
     const dpr = Math.min(window.devicePixelRatio || 1, mobile ? 2.5 : 2);
     const W = window.innerWidth, H = window.innerHeight;
     canvas.width = W * dpr; canvas.height = H * dpr;
@@ -91,8 +93,9 @@
     fitZoom = Math.min(stage.w / image.width, stage.h / image.height) / coverScale;
     userZoom = clamp(userZoom, fitZoom, 2.5);
     const portraitH = image.height * coverScale;
-    const charSize = mobile ? 7 : CHAR_SIZE;
-    rows = clamp(Math.round(portraitH / charSize), 40, mobile ? 220 : 190);
+    // Keep phone glyphs large enough to read instead of packing 220 tiny rows in.
+    const charSize = mobile ? 9 : CHAR_SIZE;
+    rows = clamp(Math.round(portraitH / charSize), 40, mobile ? 140 : 190);
     cols = Math.round((rows * imgAspect) / CHAR_ASPECT);
     cellH = portraitH / rows; cellW = cellH * CHAR_ASPECT;
     offsetX = stage.x + (stage.w - cols * cellW) / 2;
@@ -590,7 +593,7 @@
     }
     ctx.restore();
 
-    if (dark) drawBloom(W, H);
+    if (dark && !mobileView) drawBloom(W, H);
     drawLens(t, dark);
     ctx.restore();
   }
@@ -649,9 +652,11 @@
   // Finishing touches over the whole frame: vignette, film grain, fade from black.
   function drawLens(t, dark) {
     const S = stage, cx = S.x + S.w / 2, cy = S.y + S.h / 2;
-    const vig = ctx.createRadialGradient(cx, cy, S.h * 0.45, cx, cy, S.w * 0.66);
+    const innerRadius = mobileView ? Math.min(S.w, S.h) * 0.35 : S.h * 0.45;
+    const outerRadius = mobileView ? Math.hypot(S.w, S.h) * 0.6 : S.w * 0.66;
+    const vig = ctx.createRadialGradient(cx, cy, innerRadius, cx, cy, outerRadius);
     vig.addColorStop(0, "rgba(0,0,0,0)");
-    vig.addColorStop(1, dark ? "rgba(0,0,0,0.6)" : "rgba(0,0,0,0.25)");
+    vig.addColorStop(1, dark ? `rgba(0,0,0,${mobileView ? 0.2 : 0.6})` : `rgba(0,0,0,${mobileView ? 0.08 : 0.25})`);
     ctx.fillStyle = vig;
     ctx.fillRect(S.x, S.y, S.w, S.h);
 

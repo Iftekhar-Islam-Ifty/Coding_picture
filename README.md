@@ -98,8 +98,9 @@ changing the track. Music starts when the page opens if the browser allows sound
 browser blocks it, the first click or keypress on the page starts it; Play also works. Pause stops
 automatic restart, and Mute keeps it silent until you unmute.
 
-The portrait starts at the maximum zoom level. Use Zoom out to reveal more of the face, or Fit to
-show the whole portrait.
+On desktop the portrait starts at the maximum zoom level. On phones it starts zoomed out enough
+to show the face clearly while keeping the ASCII characters readable. Use the zoom buttons to
+adjust the crop, or Fit to show the whole portrait.
 
 ## What's alive
 
