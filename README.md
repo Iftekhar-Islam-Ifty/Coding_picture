@@ -3,8 +3,8 @@
 Turn any photo into a **living portrait made of glowing ASCII characters**: it breathes,
 blinks, follows your cursor with its eyes, and its hair blows in the wind, strand by strand.
 
-Plain HTML + CSS + JavaScript on a `<canvas>`. No libraries, no build step, no install, no
-server, and **your photo never leaves your computer**.
+Plain HTML + CSS + JavaScript on a `<canvas>`. No libraries, no build step, no install, or
+server required; the app processes your photo locally and does not upload it.
 
 Follow [@pranjal.samaiya](https://www.instagram.com/pranjal.samaiya/) on Instagram for more builds like this.
 Original project by [@aiwithaarzoo](https://github.com/aiwithaarzoo/animated-ASCII-portrait).
@@ -21,24 +21,25 @@ Original project by [@aiwithaarzoo](https://github.com/aiwithaarzoo/animated-ASC
 
 That's the whole portrait, live in your browser. Read on to make it permanent and fine-tune it.
 
-## 2. Make it permanent (so it opens straight to your portrait)
+## 2. Use or replace your portrait photo
 
-Browsers can't read the pixels of a local image file on their own, so a tiny script bakes
-your photo into a file the page can load. It needs [Node.js](https://nodejs.org) (no packages).
+The page reads the photo directly from `photos/my-photo.jpg`. Replace that file with another
+JPG using the same name and reload `index.html`; the new photo appears without regenerating
+`my-portrait.js`. The page reloads the photo without using a stale browser cache.
 
-1. Copy your photo into this folder, e.g. `my-photo.jpg`.
-2. In a terminal, in this folder, run:
-   ```bash
-   node tools/embed-photo.js my-photo.jpg
-   ```
-   This creates **`my-portrait.js`** (your photo + settings).
-3. Open `index.html`, press **`C`** and click your eyes and chin. The page shows a block of
-   `eyes: … face: …` settings (it's also copied to your clipboard).
-4. Open `my-portrait.js` in any text editor and replace the `eyes` and `face` lines at the top
-   with that block. Save and reload the page.
+To copy a differently named JPG, PNG, WebP or GIF into `photos/` and configure it in one step,
+run this from the project folder (requires [Node.js](https://nodejs.org), no packages):
 
-> 🔒 `my-portrait.js` and photo files are listed in `.gitignore`, so they are **never committed**.
-> Your photo stays private even if you push this repo to GitHub.
+```bash
+node tools/embed-photo.js path/to/your-photo.jpg
+```
+
+This keeps your settings and stores only the photo path in `my-portrait.js`. To set eye and face
+coordinates, open `index.html`, press **`C`**, and click both eyes and the bottom of the chin.
+Paste the displayed `eyes: … face: …` settings into `my-portrait.js`.
+
+The photo is processed locally by the page. If you commit or push the photo file to GitHub,
+anyone who can access that repository may be able to see it.
 
 ## 3. Fine-tune it (optional)
 
@@ -73,20 +74,32 @@ In `animated-ascii.js` you can also change:
   The background is removed automatically, and loose flyaway hairs over it are kept as faint strokes.
 - **Lighting:** an evenly lit face with a clear contrast against the hair.
 - **Framing:** head and shoulders, face roughly in the upper middle. Landscape or portrait both work.
-- **Size:** around 700–1200 px wide is plenty; bigger photos just make `my-portrait.js` larger.
+- **Size:** around 700–1200 px wide is plenty.
 
 ## Controls
 
 | Do this | What happens |
 |---|---|
+| `+` / `-` or zoom controls | Zoom in and out; **Fit** shows the whole portrait |
+| `0` | Fit the whole portrait to the screen |
 | Move the mouse | Gentle ripples and a soft spotlight follow the cursor; the eyes follow you |
 | Click / tap | A ripple spreads through the portrait |
 | `C` | Set-up: click eyes and chin |
 | `D` | Show the photo and all settings as green shapes |
-| `T` | Switch between dark (colour on black) and paper (colour ink on white) |
+| `T` or the theme button | Switch between dark (colour on black) and paper (colour ink on white) |
 | `S` | Save the current frame as a PNG |
 | `R` | Replay the reveal |
 | Drop a photo | Load a different photo instantly |
+| **Music controls** | Music tries to start on page load; use Play/Pause, `-` / `+` volume, or Mute |
+
+Add or replace `voice.mp3` beside `index.html`, or change `VOICE_SRC` in `voice.js` to the music
+file's relative path. The file stays local and is not uploaded by the app. Refresh the page after
+changing the track. Music starts when the page opens if the browser allows sound autoplay. If the
+browser blocks it, the first click or keypress on the page starts it; Play also works. Pause stops
+automatic restart, and Mute keeps it silent until you unmute.
+
+The portrait starts at the maximum zoom level. Use Zoom out to reveal more of the face, or Fit to
+show the whole portrait.
 
 ## What's alive
 
@@ -104,10 +117,10 @@ In `animated-ascii.js` you can also change:
 
 ## Share your portrait
 
-- **Privately:** zip the folder (including `my-portrait.js`) and send it. The receiver just
+- **Privately:** zip the folder (including `my-portrait.js` and the photo in `photos/`) and send it. The receiver just
   double-clicks `index.html`.
 - **As a public web page (GitHub Pages):** only if you're happy for your photo to be public,
-  delete the `my-portrait.js` line from `.gitignore`, commit it, push to GitHub, then go to
+  commit `my-portrait.js` and the photo in `photos/`, push to GitHub, then go to
   *Settings → Pages* and deploy from the main branch.
 
 ## Files
@@ -118,8 +131,10 @@ In `animated-ascii.js` you can also change:
 | `style.css` | Layout, welcome screen and messages |
 | `animated-ascii.js` | Everything else: photo → characters, animation, interaction (commented) |
 | `portrait.js` | Default settings, no photo (safe to commit) |
-| `my-portrait.js` | *Created by you*: your photo + settings (git-ignored) |
-| `tools/embed-photo.js` | Bakes a photo into `my-portrait.js` |
+| `my-portrait.js` | Your settings and the path to your photo |
+| `photos/my-photo.jpg` | The photo used by default; replace it to change portraits |
+| `tools/embed-photo.js` | Copies a photo into `photos/` and updates its path |
+| `voice.js` | Music file path |
 
 ## How it works
 

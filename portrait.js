@@ -5,8 +5,7 @@
 // your eyes and chin. The page prints the numbers for you to paste here.
 // Press D any time to see these shapes drawn over your photo.
 //
-// Your photo itself is NOT stored here. `node tools/embed-photo.js my-photo.jpg`
-// writes it to my-portrait.js, which .gitignore keeps out of the repo.
+// Your photo itself stays in photos/; my-portrait.js stores its path and your settings.
 window.PORTRAIT_SETTINGS = {
   // Eye centres and sizes, used for blinking and eyes that follow the cursor.
   eyes: [
@@ -26,4 +25,4 @@ window.PORTRAIT_SETTINGS = {
   fingers: []
 };
 
-window.PORTRAIT_SRC = "";   // filled in by my-portrait.js (your photo stays on your computer)
+window.PORTRAIT_SRC = "";   // filled in by my-portrait.js

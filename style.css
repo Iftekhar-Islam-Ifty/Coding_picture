@@ -23,6 +23,73 @@ body[data-theme="paper"] { background: #f2f2f2; }
 body[data-theme="paper"] #credit { color: rgba(20, 20, 20, 0.65); }
 #credit[hidden] { display: none; }
 
+#view-controls {
+  position: fixed;
+  z-index: 2;
+  right: 12px;
+  bottom: 12px;
+  display: flex;
+  gap: 7px;
+}
+#view-controls button {
+  min-width: 40px;
+  height: 40px;
+  padding: 0 9px;
+  border: 1px solid rgba(233, 233, 233, 0.55);
+  border-radius: 999px;
+  background: rgba(15, 15, 16, 0.82);
+  color: #f5f5f5;
+  font: 14px ui-monospace, Menlo, monospace;
+  cursor: pointer;
+  touch-action: manipulation;
+}
+body[data-theme="paper"] #view-controls button {
+  border-color: rgba(20, 20, 20, 0.45);
+  background: rgba(245, 245, 245, 0.9);
+  color: #111;
+}
+#view-controls button:hover { filter: brightness(1.2); }
+
+#audio-controls {
+  position: fixed;
+  z-index: 3;
+  top: 12px;
+  right: 12px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  user-select: none;
+}
+#audio-controls button {
+  flex: 0 0 auto;
+  min-width: 24px;
+  min-height: 28px;
+  padding: 0 4px;
+  border: 0;
+  background: transparent;
+  color: rgba(242, 190, 207, 0.72);
+  font: 12px ui-monospace, Menlo, monospace;
+  cursor: pointer;
+  touch-action: manipulation;
+}
+#audio-controls button:disabled {
+  cursor: not-allowed;
+  opacity: 0.4;
+}
+#audio-controls [hidden] { display: none; }
+body[data-theme="paper"] #audio-controls button {
+  color: rgba(116, 49, 73, 0.72);
+}
+#audio-controls button:hover:not(:disabled) {
+  color: #ffe3ec;
+  text-shadow: 0 0 8px rgba(255, 175, 198, 0.7);
+}
+body[data-theme="paper"] #audio-controls button:hover:not(:disabled) { color: #8d3456; }
+
+@media (max-width: 700px) {
+  #credit { bottom: 60px; }
+}
+
 #welcome {
   position: fixed;
   inset: 0;

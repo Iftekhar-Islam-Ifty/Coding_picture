@@ -9,8 +9,21 @@
 <body>
   <canvas id="portrait" aria-label="An animated portrait drawn with ASCII characters"></canvas>
   <div id="credit" hidden>Developed by Ifty</div>
+  <div id="view-controls" aria-label="Portrait controls">
+    <button id="zoom-out" type="button" aria-label="Zoom out" title="Zoom out">-</button>
+    <button id="zoom-in" type="button" aria-label="Zoom in" title="Zoom in">+</button>
+    <button id="zoom-fit" type="button" aria-label="Fit portrait to screen" title="Fit portrait">Fit</button>
+    <button id="theme-toggle" type="button" aria-label="Toggle light and dark theme" title="Toggle theme">T</button>
+  </div>
+  <section id="audio-controls" aria-label="Music controls">
+    <button id="audio-play" type="button" aria-label="Play music" title="Play" disabled>Play</button>
+    <button id="audio-mute" type="button" aria-label="Mute music" title="Mute" aria-pressed="false">Mute</button>
+    <button id="volume-down" type="button" aria-label="Decrease volume" title="Volume down">-</button>
+    <button id="volume-up" type="button" aria-label="Increase volume" title="Volume up">+</button>
+    <audio id="background-audio" autoplay preload="auto" loop hidden></audio>
+  </section>
 
-  <!-- Shown only when no photo is embedded yet -->
+  <!-- Shown when no photo is configured or the photo cannot be loaded -->
   <div id="welcome" hidden>
     <h1>Animated ASCII Portrait</h1>
     <p>Turn any photo into a living, breathing portrait made of characters.<br />
@@ -22,8 +35,9 @@
   <div id="toast" hidden></div>
 
   <script src="portrait.js"></script>
-  <!-- Your own photo + settings (created by tools/embed-photo.js, never committed) -->
+  <!-- Your photo path + settings (created by tools/embed-photo.js) -->
   <script src="my-portrait.js" onerror="this.remove()"></script>
+  <script src="voice.js"></script>
   <script src="animated-ascii.js"></script>
 </body>
 </html>

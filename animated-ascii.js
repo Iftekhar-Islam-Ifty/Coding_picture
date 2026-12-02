@@ -18,15 +18,16 @@
   const SCRAMBLE = "!<>-_\\/[]{}=+*^?#%@$&01";
   const FONT = "'Courier New', ui-monospace, Menlo, monospace";
   const CHAR_ASPECT = 0.6;             // monospace glyph width ÷ height
-  const CHAR_SIZE = 9.5;               // character height in px: smaller = more detail
+  const CHAR_SIZE = 6.5;               // character height in px: smaller = more detail
   const REVEAL_SECONDS = 3.4;
   const reduceMotion = matchMedia("(prefers-reduced-motion: reduce)").matches;
+  const isMobile = matchMedia("(max-width: 700px), (pointer: coarse) and (max-width: 900px)").matches;
 
   const canvas = document.getElementById("portrait");
   const ctx = canvas.getContext("2d");
 
   let settings = window.PORTRAIT_SETTINGS || {};
-  let theme = localStorage.getItem("ascii-theme") || "dark"; // "dark" | "paper"
+  let theme = localStorage.getItem("ascii-theme") || (isMobile ? "paper" : "dark");
   let image = null;
   let cells = [];        // every visible character of the portrait
   let grid = [];         // grid[row][col] -> cell or null
@@ -34,6 +35,9 @@
   let cols = 0, rows = 0, cellW = 0, cellH = 0, offsetX = 0, offsetY = 0;
   let stage = { x: 0, y: 0, w: 0, h: 0 };   // the scene area (the whole window)
   let bg = { cols: 0, rows: 0, w: 0, h: 0, skip: null };
+  let userZoom = 2.5;
+  let fitZoom = 1;
+  let fitMode = false;
   let mouseRadius = 180;
   let grain = null;
   let startTime = performance.now();
@@ -81,19 +85,18 @@
     // The scene fills the whole window: no bars or frame, the backdrop runs edge to edge.
     stage = { x: 0, y: 0, w: W, h: H };
 
-    // Portrait fills the frame height and runs off the bottom edge, like a film close-up.
+    // Cover the viewport with the portrait; Fit control reveals the uncropped image.
     const imgAspect = image.width / image.height;
-    const portraitH = W >= H
-      ? stage.h * (imgAspect > 1 ? 1.0 : 1.1)
-      : mobile && imgAspect > W / H
-        ? stage.h * 0.9
-        : Math.min(stage.h * 0.9, (stage.w * 0.96) / imgAspect);
-    const charSize = mobile ? 7.5 : CHAR_SIZE;
-    rows = clamp(Math.round(portraitH / charSize), 40, mobile ? 180 : 130);
+    const coverScale = Math.max(stage.w / image.width, stage.h / image.height);
+    fitZoom = Math.min(stage.w / image.width, stage.h / image.height) / coverScale;
+    userZoom = clamp(userZoom, fitZoom, 2.5);
+    const portraitH = image.height * coverScale;
+    const charSize = mobile ? 7 : CHAR_SIZE;
+    rows = clamp(Math.round(portraitH / charSize), 40, mobile ? 220 : 190);
     cols = Math.round((rows * imgAspect) / CHAR_ASPECT);
     cellH = portraitH / rows; cellW = cellH * CHAR_ASPECT;
     offsetX = stage.x + (stage.w - cols * cellW) / 2;
-    offsetY = W >= H ? stage.y + stage.h * 0.04 : stage.y + (stage.h - rows * cellH) / 2;
+    offsetY = stage.y + (stage.h - portraitH) / 2;
     mouseRadius = Math.max(100, stage.h * 0.16);
 
     // Shrink the photo to one pixel per character and read the pixels.
@@ -413,17 +416,27 @@
     const intro = easeOut(t / (REVEAL_SECONDS + 1.6));
     const fx = offsetX + face.x * cols * cellW;
     const fy = offsetY + (eyeY + (face.y - eyeY) * intro) * rows * cellH;
-    const zoom = (1 + (1 - intro) * 0.9 * motion) *
-                 (1 + motion * 0.05 * smooth(REVEAL_SECONDS, REVEAL_SECONDS + 5, t) * (0.5 - 0.5 * Math.cos(t * 0.14)));
+    const autoZoom = fitMode ? 1 :
+      (1 + (1 - intro) * 0.18 * motion) *
+      (1 + motion * 0.05 * smooth(REVEAL_SECONDS, REVEAL_SECONDS + 5, t) * (0.5 - 0.5 * Math.cos(t * 0.14)));
+    const zoom = userZoom * autoZoom;
     const driftX = Math.sin(t * 0.21) * 8 * motion, driftY = Math.cos(t * 0.17) * 5 * motion;
     const breathe = Math.sin(t * 1.25) * motion;  // ~12 breaths a minute
+    const centerX = stage.x + stage.w / 2, centerY = stage.y + stage.h / 2;
     ctx.save();
+    ctx.translate(centerX, centerY);
+    ctx.scale(userZoom, userZoom);
+    ctx.translate(-centerX, -centerY);
     ctx.translate(fx + driftX, fy + driftY);
-    ctx.scale(zoom, zoom);
+    ctx.scale(autoZoom, autoZoom);
     ctx.translate(-fx, -fy);
 
     // Screen → portrait space (so the cursor lines up even while zoomed).
-    const toWorld = (sx, sy) => [(sx - fx - driftX) / zoom + fx, (sy - fy - driftY) / zoom + fy];
+    const toWorld = (sx, sy) => {
+      const vx = (sx - centerX) / userZoom + centerX;
+      const vy = (sy - centerY) / userZoom + centerY;
+      return [(vx - fx - driftX) / autoZoom + fx, (vy - fy - driftY) / autoZoom + fy];
+    };
     const [mx, my] = toWorld(mouse.sx, mouse.sy);
     const R = mouseRadius / zoom, pres = mouse.presence;
 
@@ -627,7 +640,7 @@
     bctx.drawImage(canvas, 0, 0, bloom.width, bloom.height);
     ctx.save();
     ctx.globalCompositeOperation = "lighter";
-    ctx.globalAlpha = 0.6;
+    ctx.globalAlpha = 0.2;
     ctx.filter = "blur(5px)";
     ctx.drawImage(bloom, 0, 0, W, H);
     ctx.restore();
@@ -666,6 +679,10 @@
       build();
       if (credit) credit.hidden = false;
     };
+    img.onerror = () => {
+      console.error(`Could not load portrait image: ${src}`);
+      if (welcome) welcome.hidden = false;
+    };
     img.src = src;
   }
 
@@ -675,6 +692,84 @@
   const credit = document.getElementById("credit");
   const toast = document.getElementById("toast");
   const showToast = (html) => { toast.innerHTML = html; toast.hidden = !html; };
+  const backgroundAudio = document.getElementById("background-audio");
+  const audioPlay = document.getElementById("audio-play");
+  const audioMute = document.getElementById("audio-mute");
+  backgroundAudio.volume = 0.7;
+  const updateAudioControls = () => {
+    audioMute.textContent = backgroundAudio.muted ? "Unmute" : "Mute";
+    audioMute.setAttribute("aria-label", backgroundAudio.muted ? "Unmute music" : "Mute music");
+    audioMute.setAttribute("aria-pressed", String(backgroundAudio.muted));
+  };
+  const setAudioVolume = (volume) => {
+    backgroundAudio.volume = clamp(Math.round(volume * 10) / 10, 0, 1);
+    updateAudioControls();
+  };
+  updateAudioControls();
+
+  const trackSrc = window.VOICE_SRC;
+  backgroundAudio.addEventListener("error", () => {
+    audioPlay.disabled = true;
+    console.error(`Could not load music file: ${trackSrc || "VOICE_SRC is empty"}`);
+  });
+  backgroundAudio.addEventListener("play", () => {
+    audioPlay.textContent = "Pause";
+    audioPlay.setAttribute("aria-label", "Pause music");
+    audioPlay.title = "Pause";
+  });
+  backgroundAudio.addEventListener("pause", () => {
+    audioPlay.textContent = "Play";
+    audioPlay.setAttribute("aria-label", "Play music");
+    audioPlay.title = "Play";
+  });
+  backgroundAudio.addEventListener("volumechange", updateAudioControls);
+  let autoStartEnabled = true;
+  let playPending = false;
+  const playBackgroundAudio = (onInteraction = false) => {
+    if (!backgroundAudio.paused || (playPending && !onInteraction)) return;
+    playPending = true;
+    backgroundAudio.play().catch((error) => {
+      if (error.name === "NotAllowedError") {
+        audioPlay.title = "Music starts on your first interaction";
+        return;
+      }
+      console.error("Could not play background music.", error);
+    }).finally(() => {
+      playPending = false;
+    });
+  };
+  backgroundAudio.addEventListener("canplay", () => {
+    audioPlay.disabled = false;
+    if (autoStartEnabled) playBackgroundAudio();
+  });
+  const startOnInteraction = (event) => {
+    if (!autoStartEnabled || !backgroundAudio.paused) return;
+    if (event.target.closest && event.target.closest("#audio-controls")) return;
+    playBackgroundAudio(true);
+  };
+  document.addEventListener("pointerdown", startOnInteraction, { capture: true });
+  document.addEventListener("keydown", startOnInteraction, { capture: true });
+  audioPlay.addEventListener("click", () => {
+    if (backgroundAudio.paused) {
+      autoStartEnabled = true;
+      playBackgroundAudio(true);
+    } else {
+      autoStartEnabled = false;
+      backgroundAudio.pause();
+    }
+  });
+  document.getElementById("volume-down").addEventListener("click", () => setAudioVolume(backgroundAudio.volume - 0.1));
+  document.getElementById("volume-up").addEventListener("click", () => {
+    if (backgroundAudio.muted) backgroundAudio.muted = false;
+    setAudioVolume(backgroundAudio.volume + 0.1);
+  });
+  audioMute.addEventListener("click", () => { backgroundAudio.muted = !backgroundAudio.muted; });
+  if (trackSrc) {
+    const src = /^(data|blob):/.test(trackSrc) ? trackSrc : `${trackSrc}${trackSrc.includes("?") ? "&" : "?"}v=${Date.now()}`;
+    backgroundAudio.src = src;
+    audioPlay.disabled = false;
+    playBackgroundAudio();
+  }
 
   function loadFile(file) {
     if (!file || !file.type.startsWith("image/")) return;
@@ -706,8 +801,10 @@
     showToast(`Set-up 1/3: click ${CALIB_STEPS[0]}. <i>(Esc to cancel)</i>`);
   }
   function calibClick(x, y) {
-    // The camera is still during set-up, so screen → photo is a simple mapping.
-    calib.pts.push([(x - offsetX) / (cols * cellW), (y - offsetY) / (rows * cellH)]);
+    const centerX = stage.x + stage.w / 2, centerY = stage.y + stage.h / 2;
+    const photoX = centerX + (x - centerX) / userZoom;
+    const photoY = centerY + (y - centerY) / userZoom;
+    calib.pts.push([(photoX - offsetX) / (cols * cellW), (photoY - offsetY) / (rows * cellH)]);
     const n = calib.pts.length;
     if (n < 3) { showToast(`Set-up ${n + 1}/3: click ${CALIB_STEPS[n]}.`); return; }
     const [[lx, ly], [rx, ry], [, chinY]] = calib.pts;
@@ -737,15 +834,31 @@
   document.addEventListener("pointerleave", () => { mouse.active = false; });
   window.addEventListener("blur", () => { mouse.active = false; });
   window.addEventListener("pointerdown", (e) => {
-    if (e.target.closest && e.target.closest("#welcome, #toast pre")) return;
+    if (e.target.closest && e.target.closest("#welcome, #toast pre, #view-controls, #audio-controls")) return;
     if (calib && calib.done) { calib = null; showToast(""); return; }
     if (calib) { calibClick(e.clientX, e.clientY); return; }
     setMouse(e.clientX, e.clientY);
     ripples.push({ x: e.clientX, y: e.clientY, t: (performance.now() - startTime) / 1000 });
   });
+  const changeZoom = (factor) => {
+    userZoom = clamp(userZoom * factor, fitZoom, 2.5);
+    fitMode = userZoom <= fitZoom + 1e-6;
+  };
+  document.getElementById("zoom-out").addEventListener("click", () => changeZoom(1 / 1.15));
+  document.getElementById("zoom-in").addEventListener("click", () => changeZoom(1.15));
+  document.getElementById("zoom-fit").addEventListener("click", () => { userZoom = fitZoom; fitMode = true; });
+  document.getElementById("theme-toggle").addEventListener("click", () => {
+    theme = theme === "dark" ? "paper" : "dark";
+    localStorage.setItem("ascii-theme", theme);
+    applyTheme();
+  });
   window.addEventListener("keydown", (e) => {
+    if (e.target.closest && e.target.closest("#audio-controls")) return;
     const k = e.key.toLowerCase();
     if (k === "t") { theme = theme === "dark" ? "paper" : "dark"; localStorage.setItem("ascii-theme", theme); applyTheme(); }
+    if (k === "+" || k === "=") changeZoom(1.15);
+    if (k === "-" || k === "_") changeZoom(1 / 1.15);
+    if (k === "0") { userZoom = fitZoom; fitMode = true; }
     if (k === "s") {   // save the current frame
       const dpr = canvas.width / window.innerWidth;
       const out = document.createElement("canvas");
@@ -763,7 +876,10 @@
   window.addEventListener("resize", () => { clearTimeout(resizeTimer); resizeTimer = setTimeout(build, 150); });
 
   build();   // size the canvas right away, even before a photo is chosen
-  if (window.PORTRAIT_SRC) load(window.PORTRAIT_SRC);
+  if (window.PORTRAIT_SRC) {
+    const src = window.PORTRAIT_SRC;
+    load(/^(data|blob):/.test(src) ? src : `${src}${src.includes("?") ? "&" : "?"}v=${Date.now()}`);
+  }
   else if (welcome) welcome.hidden = false;   // no photo yet: show the "choose a photo" screen
   requestAnimationFrame(frame);
 })();
